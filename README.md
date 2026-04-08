@@ -66,6 +66,10 @@ pytest tests/test_api_accuracy.py -v
 
 Each case uses **stub agents** (deterministic evidence injected into the orchestrator), because the default `ProteinAgent` hash mock would otherwise make posteriors meaningless for threshold checks. See [`tests/API_ACCURACY_TEST_CASES.md`](tests/API_ACCURACY_TEST_CASES.md) for a short guide and how to extend cases.
 
+## GitHub
+
+To create the remote repository and push `main`, follow [`progress_notes/GITHUB_PUBLISH.md`](progress_notes/GITHUB_PUBLISH.md) (requires `gh auth login` or a manual empty repo + `git remote add`).
+
 ## License
 
 Proprietary / internal unless otherwise stated.
