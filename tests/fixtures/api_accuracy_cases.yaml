@@ -1,0 +1,109 @@
+# API / fusion accuracy cases (prototype calibration v0).
+#
+# These describe FIXED agent outputs fed by tests (stub agents), not the default
+# hash-based ProteinAgent or mock SequenceAgent. Use the pytest module
+# tests/test_api_accuracy.py to validate end-to-end API + fusion behavior.
+#
+# Fields:
+#   sequence / protein / population: null = agent returns no evidence layer; object = evidence fields.
+#   expect: assertions on the JSON fusion object from POST /v1/classify.
+
+cases:
+  - id: pathogenic_rare_missense_strong_splice
+    description: >
+      Strong splice (PVS1 modifier), REVEL in ClinGen strong PP3 band, PM2 rare AF.
+      Expect elevated posterior and Likely Pathogenic with PP3, PM2, PVS1 present.
+    sequence:
+      splice_delta_psi: 0.55
+      surrogate_model: true
+    protein:
+      revel_score: 0.95
+      alphamissense_score: null
+    population:
+      gnomad_af: 1.0e-5
+    expect:
+      acmg_class_in: ["Likely Pathogenic", "Pathogenic"]
+      posterior_min: 0.80
+      posterior_max: 1.0
+      criteria_contains: ["PVS1", "PP3", "PM2"]
+      insufficient_evidence: false
+      curator_attention: false
+
+  - id: benign_standalone_population
+    description: >
+      gnomAD AF above BA1 threshold; benign protein scores. Expect BA1 and low posterior.
+      Splice delta in 0.1–0.5 avoids the prototype’s low-splice PM2 branch (which would add a pathogenic-leaning code).
+    sequence:
+      splice_delta_psi: 0.15
+    protein:
+      revel_score: 0.01
+      alphamissense_score: 0.01
+    population:
+      gnomad_af: 0.12
+    expect:
+      acmg_class_in: ["Benign", "Likely Benign"]
+      posterior_max: 0.12
+      criteria_contains: ["BA1"]
+      criteria_contains_any: ["BP4"]
+      insufficient_evidence: false
+
+  - id: conflicting_pathogenic_protein_vs_benign_population
+    description: >
+      Strong pathogenic protein signal but population BA1 — fusion should flag conflict / curator attention.
+    sequence:
+      splice_delta_psi: 0.15
+    protein:
+      revel_score: 0.95
+      alphamissense_score: null
+    population:
+      gnomad_af: 0.12
+    expect:
+      criteria_contains: ["PP3", "BA1"]
+      curator_attention: true
+      conflict_score_min: 0.5
+      insufficient_evidence: false
+
+  - id: insufficient_single_modality_population_only
+    description: >
+      Only population layer succeeds; min_modalities_for_classification is 2 — expect insufficient_evidence.
+    sequence: null
+    protein: null
+    population:
+      gnomad_af: 0.001
+    expect:
+      insufficient_evidence: true
+      acmg_class: "VUS"
+      posterior_min: 0.0
+      posterior_max: 1.0
+
+  - id: borderline_vus_revel_common_allele_bs1
+    description: >
+      REVEL in PP3 Moderate band (≥0.773) plus AF above BS1 (0.01) but below BA1 — both BS1 and PP3 apply; net posterior should sit in the VUS bucket for v0 calibration.
+    sequence:
+      splice_delta_psi: 0.25
+    protein:
+      revel_score: 0.78
+      alphamissense_score: null
+    population:
+      gnomad_af: 0.02
+    expect:
+      acmg_class: "VUS"
+      criteria_contains: ["BS1", "PP3"]
+      criteria_excludes: ["BA1"]
+      insufficient_evidence: false
+      posterior_min: 0.11
+      posterior_max: 0.84
+
+  - id: pm2_only_from_population_two_modalities
+    description: >
+      Two layers (protein neutral + rare AF): PM2 from population; no strong PP3.
+    sequence: null
+    protein:
+      revel_score: 0.40
+      alphamissense_score: null
+    population:
+      gnomad_af: 1.0e-5
+    expect:
+      criteria_contains: ["PM2"]
+      criteria_excludes: ["PP3", "BA1"]
+      insufficient_evidence: false

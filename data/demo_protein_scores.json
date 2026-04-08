@@ -1,0 +1,9 @@
+{
+  "GRCh38:17:43044295:A:G": {
+    "revel": 0.95,
+    "alphamissense": 0.02,
+    "ddg": null,
+    "domain": "mock_BRCT",
+    "mave": null
+  }
+}

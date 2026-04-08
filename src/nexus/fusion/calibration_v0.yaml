@@ -1,0 +1,35 @@
+version: v0
+prior_path: 0.1
+prior_logit: -2.1972245773362196
+min_modalities_for_classification: 2
+ci_inflation_per_missing: 0.05
+log_odds:
+  pathogenic_standalone: 4.0
+  pathogenic_strong: 2.5
+  pathogenic_moderate: 1.2
+  pathogenic_supporting: 0.5
+  benign_standalone: -4.0
+  benign_strong: -2.5
+  benign_moderate: -1.2
+  benign_supporting: -0.5
+revel:
+  pathogenic_strong: 0.932
+  pathogenic_moderate: 0.773
+  pathogenic_supporting: 0.644
+  benign_strong: 0.016
+  benign_moderate: 0.183
+alphamissense:
+  pathogenic_strong: 0.932
+  pathogenic_moderate: 0.8
+  benign_strong: 0.016
+  benign_moderate: 0.08
+spliceai:
+  pvs1_modifier: 0.5
+  pvs1_reduce: 0.1
+gnomad:
+  ba1_af: 0.05
+  pm2_af: 0.0001
+  bs1_af: 0.01
+conflict:
+  pathogenic_codes: ["PVS1", "PS3", "PM1", "PM2", "PM4", "PM5", "PP3"]
+  benign_codes: ["BA1", "BS1", "BP4", "BP7"]

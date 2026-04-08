@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nexus — classify demo</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --border: #2d3a4d;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --accent: #5b9fd4;
+      --accent-dim: #3d7aad;
+      --ok: #6bcb77;
+      --warn: #e5c07b;
+      --err: #e06c75;
+      --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, monospace;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      padding: 1.25rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    header p {
+      margin: 0.35rem 0 0;
+      font-size: 0.875rem;
+      color: var(--muted);
+      max-width: 42rem;
+    }
+    main {
+      display: grid;
+      gap: 1.5rem;
+      padding: 1.5rem;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    @media (min-width: 960px) {
+      main { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); align-items: start; }
+    }
+    section.panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem 1.35rem;
+    }
+    section.panel h2 {
+      margin: 0 0 1rem;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+    .field { margin-bottom: 1rem; }
+    input, select, textarea {
+      width: 100%;
+      padding: 0.55rem 0.65rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.9375rem;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(91, 159, 212, 0.25);
+    }
+    textarea { min-height: 4.5rem; resize: vertical; font-family: var(--mono); font-size: 0.8125rem; }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+    }
+    @media (max-width: 520px) { .row { grid-template-columns: 1fr; } }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 0.25rem; }
+    button[type="submit"] {
+      width: 100%;
+      margin-top: 0.5rem;
+      padding: 0.65rem 1rem;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(180deg, var(--accent), var(--accent-dim));
+      color: #fff;
+      cursor: pointer;
+    }
+    button[type="submit"]:hover { filter: brightness(1.06); }
+    button[type="submit"]:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: none;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+    }
+    .status {
+      font-size: 0.8125rem;
+      font-family: var(--mono);
+    }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    .status.wait { color: var(--muted); }
+    .links { font-size: 0.8125rem; margin-top: 1rem; }
+    .links a { color: var(--accent); }
+
+    /* Results */
+    .results-root {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-height: min(78vh, 900px);
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .placeholder {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .fusion-hero {
+      background: linear-gradient(145deg, rgba(91, 159, 212, 0.12), var(--bg));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.35rem;
+    }
+    .fusion-hero h3 {
+      margin: 0 0 0.75rem;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .fusion-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 1rem 1.25rem;
+      align-items: center;
+    }
+    @media (max-width: 520px) { .fusion-grid { grid-template-columns: 1fr; } }
+    .posterior-block .posterior-value {
+      font-family: var(--mono);
+      font-size: 2.25rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    .posterior-block .posterior-ci {
+      font-size: 0.8125rem;
+      color: var(--muted);
+      margin-top: 0.25rem;
+      font-family: var(--mono);
+    }
+    .acmg-badge {
+      display: inline-block;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      background: var(--border);
+      color: var(--text);
+      text-align: center;
+      min-width: 8rem;
+    }
+    .acmg-badge.lp, .acmg-badge.p { background: rgba(224, 108, 117, 0.25); color: #f5a5ad; }
+    .acmg-badge.lb, .acmg-badge.b { background: rgba(107, 203, 119, 0.2); color: #9ee5a8; }
+    .acmg-badge.vus { background: rgba(229, 192, 123, 0.2); color: #f0d79a; }
+    .fusion-meta {
+      margin-top: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+    .fusion-meta strong { color: var(--text); }
+    .flag-warn { color: var(--warn); }
+    .flag-err { color: var(--err); }
+    .evidence-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      background: var(--bg);
+    }
+    .evidence-card h4 {
+      margin: 0 0 0.65rem;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .layer-tag {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .absent {
+      color: var(--muted);
+      font-size: 0.875rem;
+      font-style: italic;
+      margin: 0;
+    }
+    dl.kv {
+      margin: 0;
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 0.35rem 1rem;
+      font-size: 0.8125rem;
+    }
+    dl.kv dt {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    dd.kv-dd {
+      margin: 0;
+      font-family: var(--mono);
+      word-break: break-word;
+    }
+    .narrative {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+      color: var(--text);
+    }
+    .criteria-list {
+      list-style: none;
+      margin: 0.5rem 0 0;
+      padding: 0;
+    }
+    .criteria-list li {
+      border-left: 3px solid var(--accent);
+      padding: 0.5rem 0 0.5rem 0.75rem;
+      margin-bottom: 0.5rem;
+      background: rgba(0,0,0,0.15);
+      border-radius: 0 6px 6px 0;
+      font-size: 0.8125rem;
+    }
+    .criteria-list .c-code { font-weight: 700; color: var(--accent); }
+    .criteria-list .c-meta { color: var(--muted); font-size: 0.75rem; }
+    .criteria-list .c-why { margin-top: 0.25rem; color: var(--text); }
+    .log-odds-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      margin-top: 0.5rem;
+    }
+    .log-odds-table th, .log-odds-table td {
+      text-align: left;
+      padding: 0.35rem 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-odds-table th { color: var(--muted); font-weight: 600; }
+    .log-odds-table td:last-child { font-family: var(--mono); }
+    .variant-strip {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+      word-break: break-all;
+    }
+    .error-pre {
+      margin: 0;
+      padding: 1rem;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--err);
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    details.raw-json { margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); }
+    details.raw-json summary { cursor: pointer; color: var(--accent); }
+    details.raw-json pre {
+      margin-top: 0.5rem;
+      max-height: 200px;
+      overflow: auto;
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Nexus prototype — classify</h1>
+    <p>Enter a variant and submit to call <code>POST /v1/classify</code>. Use genomic coordinates <em>or</em> HGVS c. Population (gnomAD/ClinVar) only runs when chrom, position, ref, and alt are provided.</p>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>Input</h2>
+      <form id="form" novalidate>
+        <div class="field">
+          <label for="assembly">Assembly</label>
+          <select id="assembly" name="assembly">
+            <option value="GRCh38" selected>GRCh38</option>
+            <option value="GRCh37">GRCh37</option>
+            <option value="T2T-CHM13">T2T-CHM13</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="gene_symbol">Gene symbol <span style="color:var(--err)">*</span></label>
+          <input id="gene_symbol" name="gene_symbol" type="text" placeholder="e.g. BRCA1" required autocomplete="off" />
+        </div>
+        <div class="field">
+          <label>Genomic (optional if HGVS below)</label>
+          <div class="row">
+            <div>
+              <label for="chrom">Chrom</label>
+              <input id="chrom" type="text" placeholder="17" autocomplete="off" />
+            </div>
+            <div>
+              <label for="pos">Position</label>
+              <input id="pos" type="number" placeholder="43044295" min="1" />
+            </div>
+          </div>
+          <div class="row" style="margin-top:0.75rem">
+            <div>
+              <label for="ref">Ref</label>
+              <input id="ref" type="text" placeholder="A" autocomplete="off" />
+            </div>
+            <div>
+              <label for="alt">Alt</label>
+              <input id="alt" type="text" placeholder="G" autocomplete="off" />
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="hgvs_c">HGVS c. (optional)</label>
+          <input id="hgvs_c" type="text" placeholder="c.1234A>G" autocomplete="off" />
+          <p class="hint">If genomic fields are empty, HGVS + gene is used (population agent may be empty).</p>
+        </div>
+        <div class="field">
+          <label for="hpo_terms">HPO terms (optional, comma or newline separated)</label>
+          <textarea id="hpo_terms" placeholder="HP:0001250, HP:0000707"></textarea>
+        </div>
+        <div class="field">
+          <label for="context">Context</label>
+          <select id="context" name="context">
+            <option value="germline_hereditary" selected>Germline / hereditary</option>
+            <option value="somatic_tumor">Somatic tumor</option>
+            <option value="pharmacogenomic">Pharmacogenomic</option>
+            <option value="population_screening">Population screening</option>
+          </select>
+        </div>
+        <button type="submit" id="submit">Classify</button>
+      </form>
+      <p class="links"><a href="/docs">OpenAPI docs</a> · <a href="/health">/health</a></p>
+    </section>
+    <section class="panel">
+      <h2>Results</h2>
+      <div class="toolbar">
+        <span id="status" class="status wait">Ready</span>
+      </div>
+      <div id="results-root" class="results-root">
+        <p class="placeholder" id="results-placeholder">Submit the form to see evidence layers and the Bayesian fusion output.</p>
+      </div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      const form = document.getElementById("form");
+      const root = document.getElementById("results-root");
+      const placeholder = document.getElementById("results-placeholder");
+      const statusEl = document.getElementById("status");
+      const submitBtn = document.getElementById("submit");
+
+      function escapeHtml(s) {
+        if (s == null) return "";
+        const d = document.createElement("div");
+        d.textContent = String(s);
+        return d.innerHTML;
+      }
+
+      function fmtNum(x) {
+        if (x === null || x === undefined) return "—";
+        if (typeof x === "number" && !Number.isFinite(x)) return "—";
+        if (typeof x === "number") return String(x);
+        return escapeHtml(x);
+      }
+
+      function acmgBadgeClass(cls) {
+        const c = (cls || "").toLowerCase();
+        if (c.indexOf("likely pathogenic") >= 0 || c === "pathogenic") return "acmg-badge lp";
+        if (c.indexOf("likely benign") >= 0 || c === "benign") return "acmg-badge lb";
+        return "acmg-badge vus";
+      }
+
+      function renderKeyValues(rows) {
+        const parts = [];
+        for (let i = 0; i < rows.length; i++) {
+          const label = rows[i][0];
+          const val = rows[i][1];
+          parts.push("<dt>" + escapeHtml(label) + "</dt><dd class='kv-dd'>" + val + "</dd>");
+        }
+        return "<dl class='kv'>" + parts.join("") + "</dl>";
+      }
+
+      function renderObjectPreview(obj) {
+        if (!obj || typeof obj !== "object") return "—";
+        const keys = Object.keys(obj);
+        if (!keys.length) return "<span class='muted'>—</span>";
+        const rows = keys.map(function (k) {
+          return [k, fmtNum(obj[k])];
+        });
+        return renderKeyValues(rows);
+      }
+
+      function renderTracks(tracks) {
+        if (!tracks || !tracks.length) return "<p class='absent'>No track rows</p>";
+        let html = "<ul style='margin:0;padding-left:1.1rem;font-size:0.8125rem'>";
+        for (let i = 0; i < tracks.length; i++) {
+          const t = tracks[i];
+          html += "<li>" + escapeHtml(t.name || "?");
+          if (t.cell_type) html += " <span style='color:var(--muted)'>(" + escapeHtml(t.cell_type) + ")</span>";
+          if (t.value != null) html += ": <code>" + fmtNum(t.value) + "</code>";
+          html += "</li>";
+        }
+        html += "</ul>";
+        return html;
+      }
+
+      function evidenceCard(title, layerId, innerHtml, absentMessage) {
+        const tag = "<span class='layer-tag'>" + escapeHtml(layerId) + "</span>";
+        return (
+          "<div class='evidence-card'><h4>" + escapeHtml(title) + tag + "</h4>" + innerHtml + "</div>"
+        );
+      }
+
+      function renderAbsent(msg) {
+        return "<p class='absent'>" + escapeHtml(msg) + "</p>";
+      }
+
+      function renderSequence(seq) {
+        if (!seq) return evidenceCard("Sequence evidence", "SequenceAgent", renderAbsent("No sequence layer returned (timeout, error, or skipped)."), "");
+        const rows = [
+          ["Splice Δ (max PSI-style)", fmtNum(seq.splice_delta_psi)],
+          ["CADD PHRED", fmtNum(seq.cadd_phred)],
+          ["Surrogate / mock model", seq.surrogate_model ? "yes" : "no"],
+        ];
+        let body = renderKeyValues(rows);
+        body += "<div style='margin-top:0.65rem'><strong style='font-size:0.75rem;color:var(--muted)'>AlphaGenome-style tracks</strong>" + renderTracks(seq.alphagenome_tracks) + "</div>";
+        if (seq.tissue_mask && Object.keys(seq.tissue_mask).length) {
+          body += "<div style='margin-top:0.5rem'><strong style='font-size:0.75rem;color:var(--muted)'>Tissue mask</strong>" + renderObjectPreview(seq.tissue_mask) + "</div>";
+        }
+        return evidenceCard("Sequence evidence", "SequenceAgent", body, "");
+      }
+
+      function renderProtein(p) {
+        if (!p) return evidenceCard("Protein evidence", "ProteinAgent", renderAbsent("No protein layer returned."), "");
+        const rows = [
+          ["REVEL", fmtNum(p.revel_score)],
+          ["AlphaMissense", fmtNum(p.alphamissense_score)],
+          ["ΔΔG stability", fmtNum(p.ddG_stability)],
+          ["Domain disruption", p.domain_disruption ? escapeHtml(p.domain_disruption) : "—"],
+          ["MAVE score", fmtNum(p.mave_score)],
+        ];
+        return evidenceCard("Protein evidence", "ProteinAgent", renderKeyValues(rows), "");
+      }
+
+      function renderPopulation(pop) {
+        if (!pop) return evidenceCard("Population evidence", "PopulationAgent", renderAbsent("No population layer (often needs chrom/pos/ref/alt for gnomAD)."), "");
+        let subNote = "—";
+        if (pop.clinvar_submissions && pop.clinvar_submissions.length) {
+          subNote = String(pop.clinvar_submissions.length) + " submission(s)";
+          const first = pop.clinvar_submissions[0];
+          if (first && first.title) subNote += " · first: " + escapeHtml(String(first.title).slice(0, 80));
+        }
+        const rows = [
+          ["gnomAD AF (joint/genome)", fmtNum(pop.gnomad_af)],
+          ["ClinVar review (stars)", fmtNum(pop.clinvar_stars)],
+          ["ClinVar summary", subNote],
+          ["Penetrance est.", fmtNum(pop.penetrance_est)],
+          ["ClinVar from cache", pop.clinvar_cached ? ("yes · " + escapeHtml(pop.clinvar_cache_date || "")) : "no"],
+        ];
+        let body = renderKeyValues(rows);
+        if (pop.ancestry_af && Object.keys(pop.ancestry_af).length) {
+          body += "<div style='margin-top:0.5rem'><strong style='font-size:0.75rem;color:var(--muted)'>Ancestry-stratified AF</strong>" + renderObjectPreview(pop.ancestry_af) + "</div>";
+        }
+        return evidenceCard("Population evidence", "PopulationAgent", body, "");
+      }
+
+      function renderFusion(f) {
+        const ci = f.credible_interval_90;
+        const ciStr = ci && ci.length === 2 ? "[" + ci[0] + ", " + ci[1] + "]" : "—";
+        let critHtml = "";
+        if (f.criteria && f.criteria.length) {
+          critHtml = "<ul class='criteria-list'>";
+          for (let i = 0; i < f.criteria.length; i++) {
+            const c = f.criteria[i];
+            critHtml +=
+              "<li><span class='c-code'>" +
+              escapeHtml(c.code) +
+              "</span> <span class='c-meta'>· " +
+              escapeHtml(c.strength) +
+              " · " +
+              escapeHtml(c.source_layer) +
+              "</span>";
+            if (c.justification) critHtml += "<div class='c-why'>" + escapeHtml(c.justification) + "</div>";
+            critHtml += "</li>";
+          }
+          critHtml += "</ul>";
+        } else {
+          critHtml = "<p class='absent'>No criteria mapped for this run.</p>";
+        }
+
+        let logRows = "";
+        const plo = f.per_layer_log_odds || {};
+        const layers = ["sequence", "protein", "population"];
+        for (let i = 0; i < layers.length; i++) {
+          const k = layers[i];
+          const v = plo[k];
+          logRows += "<tr><td>" + escapeHtml(k) + "</td><td>" + (v != null ? fmtNum(v) : "—") + "</td></tr>";
+        }
+
+        const insuf = f.insufficient_evidence
+          ? "<span class='flag-err'>Insufficient evidence for automated class</span>"
+          : "";
+        const cur = f.curator_attention
+          ? "<span class='flag-warn'>Curator attention suggested</span>"
+          : "";
+        const flags = [insuf, cur].filter(Boolean).join(" · ");
+
+        return (
+          "<div class='fusion-hero'>" +
+          "<h3>Bayesian fusion (aggregated)</h3>" +
+          "<div class='fusion-grid'>" +
+          "<div class='posterior-block'>" +
+          "<div class='posterior-value'>" +
+          escapeHtml(String(f.posterior)) +
+          "</div>" +
+          "<div class='posterior-ci'>90% credible interval " +
+          escapeHtml(ciStr) +
+          "</div></div>" +
+          "<div><div class='" +
+          acmgBadgeClass(f.acmg_class) +
+          "'>" +
+          escapeHtml(f.acmg_class || "—") +
+          "</div></div></div>" +
+          "<div class='fusion-meta'>" +
+          "<span><strong>Confidence</strong> " +
+          escapeHtml(f.confidence || "—") +
+          "</span>" +
+          "<span><strong>Conflict score</strong> " +
+          fmtNum(f.conflict_score) +
+          "</span>" +
+          "<span><strong>Calibration</strong> " +
+          escapeHtml(f.calibration_version || "—") +
+          "</span>" +
+          "</div>" +
+          (flags ? "<div class='fusion-meta'>" + flags + "</div>" : "") +
+          (f.user_flags && f.user_flags.length
+            ? "<div class='fusion-meta'><strong>Flags</strong> " +
+              escapeHtml(f.user_flags.join("; ")) +
+              "</div>"
+            : "") +
+          "<div class='narrative'><strong>Narrative</strong><br/>" +
+          escapeHtml(f.narrative || "—") +
+          "</div>" +
+          "<div style='margin-top:1rem'><strong style='font-size:0.75rem;color:var(--muted)'>ACMG-style criteria</strong>" +
+          critHtml +
+          "</div>" +
+          "<div style='margin-top:1rem'><strong style='font-size:0.75rem;color:var(--muted)'>Log-odds contribution by layer</strong>" +
+          "<table class='log-odds-table'><thead><tr><th>Layer</th><th>Δ log-odds (prototype)</th></tr></thead><tbody>" +
+          logRows +
+          "</tbody></table></div></div>"
+        );
+      }
+
+      function renderResults(data) {
+        const n = data.normalized || {};
+        const b = data.bundle || {};
+        const f = data.fusion || {};
+
+        const varLine =
+          "<div class='variant-strip'><strong>Variant ID</strong> " +
+          escapeHtml(b.variant_id || n.variant_id || "—") +
+          " · <strong>request</strong> " +
+          escapeHtml(b.request_id || "—") +
+          "</div>";
+
+        let timing = "";
+        if (b.latency_ms && Object.keys(b.latency_ms).length) {
+          const parts = [];
+          const keys = Object.keys(b.latency_ms);
+          for (let i = 0; i < keys.length; i++) {
+            parts.push(keys[i] + ": " + b.latency_ms[keys[i]] + " ms");
+          }
+          timing = "<p class='variant-strip' style='margin-top:0.25rem'><strong>Agent latency</strong> " + escapeHtml(parts.join(" · ")) + "</p>";
+        }
+        let miss = "";
+        if (b.missing_flags && b.missing_flags.length) {
+          miss =
+            "<p class='variant-strip' style='margin-top:0.25rem'><strong>Missing / notes</strong> " +
+            escapeHtml(b.missing_flags.join(", ")) +
+            "</p>";
+        }
+
+        const normRows = [
+          ["Gene", escapeHtml(n.gene_symbol || "—")],
+          ["Assembly", escapeHtml(n.assembly || "—")],
+          [
+            "Genomic",
+            n.chrom
+              ? escapeHtml(n.chrom + ":" + n.pos + " " + (n.ref || "") + ">" + (n.alt || ""))
+              : "—",
+          ],
+          ["HGVS c.", n.hgvs_c ? escapeHtml(n.hgvs_c) : "—"],
+        ];
+        const normCard = evidenceCard("Normalized input", "Layer 0", renderKeyValues(normRows), "");
+
+        const deferred =
+          evidenceCard("Cellular evidence", "CellularAgent (v1.0)", renderAbsent("Not implemented in v0.5 prototype."), "") +
+          evidenceCard("Phenotype evidence", "PhenotypeAgent (v1.0)", renderAbsent("Not implemented in v0.5 prototype; HPO terms are accepted for future use."), "");
+
+        const raw =
+          "<details class='raw-json'><summary>Raw JSON response</summary><pre>" +
+          escapeHtml(JSON.stringify(data, null, 2)) +
+          "</pre></details>";
+
+        return (
+          varLine +
+          timing +
+          miss +
+          normCard +
+          renderFusion(f) +
+          "<p style='margin:0.25rem 0 0;font-size:0.7rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);font-weight:600'>Evidence layers</p>" +
+          renderSequence(b.sequence) +
+          renderProtein(b.protein) +
+          renderPopulation(b.population) +
+          deferred +
+          raw
+        );
+      }
+
+      function showError(message, rawText, maybeJson) {
+        if (placeholder) placeholder.remove();
+        let inner = "<p class='absent'>" + escapeHtml(message) + "</p>";
+        if (maybeJson) {
+          inner += "<pre class='error-pre'>" + escapeHtml(JSON.stringify(maybeJson, null, 2)) + "</pre>";
+        } else if (rawText) {
+          inner += "<pre class='error-pre'>" + escapeHtml(rawText) + "</pre>";
+        }
+        root.innerHTML = inner;
+      }
+
+      function parseHpo(raw) {
+        if (!raw || !raw.trim()) return [];
+        return raw.split(/[\n,]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      }
+
+      function buildVariant() {
+        const assembly = document.getElementById("assembly").value;
+        const gene = document.getElementById("gene_symbol").value.trim();
+        const chrom = document.getElementById("chrom").value.trim();
+        const posVal = document.getElementById("pos").value.trim();
+        const ref = document.getElementById("ref").value.trim().toUpperCase();
+        const alt = document.getElementById("alt").value.trim().toUpperCase();
+        const hgvs_c = document.getElementById("hgvs_c").value.trim();
+
+        if (!gene) return { error: "Gene symbol is required." };
+
+        const hasGenomic = chrom && posVal && ref && alt;
+        if (!hasGenomic && !hgvs_c) {
+          return { error: "Provide either all of chrom, position, ref, alt, or an HGVS c. string." };
+        }
+
+        const pos = hasGenomic ? parseInt(posVal, 10) : null;
+        if (hasGenomic && (!Number.isFinite(pos) || pos < 1)) {
+          return { error: "Position must be a positive integer." };
+        }
+
+        let variant_id = "UI:pending";
+        if (hasGenomic) {
+          const c = chrom.replace(/^chr/i, "");
+          variant_id = assembly + ":" + c + ":" + pos + ":" + ref + ":" + alt;
+        } else {
+          variant_id = assembly + ":" + gene + ":" + hgvs_c;
+        }
+
+        const variant = {
+          variant_id: variant_id,
+          assembly: assembly,
+          gene_symbol: gene,
+        };
+        if (hasGenomic) {
+          variant.chrom = chrom.replace(/^chr/i, "");
+          variant.pos = pos;
+          variant.ref = ref;
+          variant.alt = alt;
+        }
+        if (hgvs_c) variant.hgvs_c = hgvs_c;
+        return { variant: variant };
+      }
+
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const built = buildVariant();
+        if (built.error) {
+          statusEl.textContent = built.error;
+          statusEl.className = "status err";
+          showError(built.error, "", null);
+          return;
+        }
+
+        const body = {
+          variant: built.variant,
+          hpo_terms: parseHpo(document.getElementById("hpo_terms").value),
+          context: document.getElementById("context").value,
+        };
+
+        submitBtn.disabled = true;
+        statusEl.textContent = "Requesting…";
+        statusEl.className = "status wait";
+        if (placeholder) placeholder.remove();
+        root.innerHTML = "<p class='placeholder'>Loading…</p>";
+
+        try {
+          const res = await fetch("/v1/classify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          const text = await res.text();
+          let json;
+          try {
+            json = JSON.parse(text);
+          } catch (_) {
+            json = null;
+          }
+
+          if (res.ok && json) {
+            statusEl.textContent = "HTTP " + res.status + " OK";
+            statusEl.className = "status ok";
+            root.innerHTML = renderResults(json);
+          } else {
+            statusEl.textContent = "HTTP " + res.status + " " + res.statusText;
+            statusEl.className = "status err";
+            showError("Request failed", text, json);
+          }
+        } catch (err) {
+          statusEl.textContent = "Network error";
+          statusEl.className = "status err";
+          showError(String(err), "", null);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
